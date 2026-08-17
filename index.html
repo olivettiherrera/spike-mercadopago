@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spike — ¿se puede abrir Mercado Pago con datos?</title>
+<style>
+  :root { --ink:#1F1D1A; --muted:#6E675C; --line:#E3DED3; --bg:#FBF9F5; --accent:#2D4A43; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 18px 60px; background:var(--bg); color:var(--ink);
+         font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; }
+  h1 { font-size:24px; margin:0 0 6px; line-height:1.25; }
+  .sub { color:var(--muted); font-size:15px; margin:0 0 22px; }
+  .box { background:#FFF6E0; border:1px solid #EBD9A8; border-radius:12px; padding:14px 16px; font-size:15px; margin-bottom:24px; }
+  .box ol { margin:8px 0 0; padding-left:20px; }
+  .box li { margin-bottom:4px; }
+  .test { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .test__n { font-size:12px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  .test__what { font-weight:600; margin:2px 0 4px; }
+  .test__url { font-family:ui-monospace,'SF Mono',Menlo,monospace; font-size:13px; color:var(--accent);
+               word-break:break-all; background:#F4F1EA; padding:7px 9px; border-radius:7px; margin-bottom:10px; }
+  .go { display:block; text-align:center; padding:13px; background:var(--accent); color:#fff;
+        border-radius:9px; text-decoration:none; font-weight:600; margin-bottom:10px; }
+  .opts { display:flex; gap:6px; flex-wrap:wrap; }
+  .opt { flex:1; min-width:96px; padding:9px 6px; font:inherit; font-size:13px; text-align:center;
+         border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  .opt--on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .control { border-color:#B9CFC6; background:#F3F8F6; }
+  .actions { position:sticky; bottom:12px; margin-top:26px; }
+  .btn { display:block; width:100%; padding:16px; border:0; border-radius:12px; background:var(--ink);
+         color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
+  #out { width:100%; margin-top:14px; min-height:150px; font-family:ui-monospace,Menlo,monospace;
+         font-size:12px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+  .count { text-align:center; color:var(--muted); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<h1>Spike: ¿se puede abrir Mercado Pago desde la web?</h1>
+<p class="sub">Objetivo: determinar si existe algún esquema que abra la app, y si alguno llega a la pantalla de transferir. Todo indica que no, pero hay que verificarlo en un dispositivo real.</p>
+
+<div class="box">
+  <strong>Cómo probarlo</strong>
+  <ol>
+    <li>Abrí esta página en <strong>Safari en el iPhone</strong>, con la app de Mercado Pago instalada y con sesión iniciada.</li>
+    <li>Tocá "Probar" en cada tarjeta y fijate qué pasa.</li>
+    <li>Volvé acá y marcá el resultado.</li>
+    <li>Al final, tocá "Copiar resultados" y pegámelos.</li>
+  </ol>
+  <p style="margin:10px 0 0"><strong>Ojo con la #0:</strong> es un control. Sabemos que Mercado Libre sí tiene deep link. Si esa no abre nada, el problema es el método de prueba y no Mercado Pago.</p>
+</div>
+
+<div id="tests"></div>
+
+<div class="actions">
+  <button class="btn" id="copy">Copiar resultados</button>
+  <p class="count" id="count"></p>
+  <textarea id="out" readonly placeholder="Acá va a aparecer el resumen para pasarme."></textarea>
+</div>
+
+<script>
+// El CVU y el monto de prueba van en los candidatos que aceptan parámetros:
+// si alguno los levantara, sería el hallazgo que cambia el diseño.
+var CVU = '0000003100079876543210';
+var MONTO = '25000';
+
+var TESTS = [
+  { control: true, que: 'CONTROL — Mercado Libre (sabemos que este funciona)', url: 'meli://home' },
+  { que: 'Esquema base de Mercado Pago', url: 'mercadopago://' },
+  { que: 'Inicio de la app', url: 'mercadopago://home' },
+  { que: 'Pantalla de transferir', url: 'mercadopago://transfer' },
+  { que: 'Enviar dinero', url: 'mercadopago://send_money' },
+  { que: 'Transferencia de dinero', url: 'mercadopago://money_transfer' },
+  { que: 'Persona a persona', url: 'mercadopago://p2p' },
+  { que: 'Escáner de QR', url: 'mercadopago://scanner' },
+  { que: 'Transferir con CVU y monto', url: 'mercadopago://money_transfer?cvu=' + CVU + '&amount=' + MONTO },
+  { que: 'Transferir con parámetros alternativos', url: 'mercadopago://transfer?to=' + CVU + '&amount=' + MONTO },
+  { que: 'Webview interno', url: 'mercadopago://webview?url=https%3A%2F%2Fwww.mercadopago.com.ar%2Fmoney-transfer' },
+  { que: 'Esquema corto', url: 'mp://home' },
+  { que: 'Link universal — inicio', url: 'https://www.mercadopago.com.ar/home' },
+  { que: 'Link universal — transferir con datos', url: 'https://www.mercadopago.com.ar/money-transfer?cvu=' + CVU + '&amount=' + MONTO },
+  { que: 'Acortador oficial', url: 'https://mpago.la/' },
+  { que: 'Link personal por alias', url: 'https://link.mercadopago.com.ar/ignacio.olivetti.mp' },
+  { que: 'Comparación — MODO', url: 'modo://' }
+];
+
+var OPCIONES = [
+  { k: 'nada',      t: 'No pasó nada' },
+  { k: 'error',     t: 'Dio error' },
+  { k: 'app-home',  t: 'Abrió la app, en el inicio' },
+  { k: 'app-transf',t: 'Abrió pantalla de transferir' },
+  { k: 'datos',     t: '¡Con los datos cargados!' },
+  { k: 'web',       t: 'Abrió una web, no la app' }
+];
+
+var resultados = {};
+var cont = document.getElementById('tests');
+
+TESTS.forEach(function (t, i) {
+  var d = document.createElement('div');
+  d.className = 'test' + (t.control ? ' control' : '');
+
+  var n = document.createElement('div');
+  n.className = 'test__n';
+  n.textContent = 'Prueba ' + i;
+
+  var w = document.createElement('div');
+  w.className = 'test__what';
+  w.textContent = t.que;
+
+  var u = document.createElement('div');
+  u.className = 'test__url';
+  u.textContent = t.url;
+
+  var a = document.createElement('a');
+  a.className = 'go';
+  a.href = t.url;
+  a.textContent = 'Probar';
+  a.rel = 'noopener';
+
+  var opts = document.createElement('div');
+  opts.className = 'opts';
+  OPCIONES.forEach(function (o) {
+    var b = document.createElement('button');
+    b.className = 'opt';
+    b.type = 'button';
+    b.textContent = o.t;
+    b.addEventListener('click', function () {
+      resultados[i] = o.t;
+      opts.querySelectorAll('.opt').forEach(function (x) { x.classList.remove('opt--on'); });
+      b.classList.add('opt--on');
+      actualizar();
+    });
+    opts.appendChild(b);
+  });
+
+  d.appendChild(n); d.appendChild(w); d.appendChild(u); d.appendChild(a); d.appendChild(opts);
+  cont.appendChild(d);
+});
+
+function resumen() {
+  var l = ['SPIKE MERCADO PAGO — resultados', 'Dispositivo: (completar: iPhone / modelo / iOS)', ''];
+  TESTS.forEach(function (t, i) {
+    l.push('[' + i + '] ' + t.que);
+    l.push('    ' + t.url);
+    l.push('    → ' + (resultados[i] || 'SIN PROBAR'));
+  });
+  return l.join('\n');
+}
+
+function actualizar() {
+  document.getElementById('out').value = resumen();
+  var hechos = Object.keys(resultados).length;
+  document.getElementById('count').textContent = hechos + ' de ' + TESTS.length + ' probadas';
+}
+
+document.getElementById('copy').addEventListener('click', function () {
+  var out = document.getElementById('out');
+  out.value = resumen();
+  out.removeAttribute('readonly');
+  out.select();
+  out.setSelectionRange(0, out.value.length);
+  try { document.execCommand('copy'); this.textContent = '¡Copiado! Pegámelo'; } catch (e) {}
+  out.setAttribute('readonly', '');
+  var b = this;
+  setTimeout(function () { b.textContent = 'Copiar resultados'; }, 2500);
+});
+
+actualizar();
+</script>
+</body>
+</html>
