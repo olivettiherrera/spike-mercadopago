@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spike 3 — llegar a la pantalla de CVU/alias</title>
+<style>
+  :root { --ink:#1F1D1A; --muted:#6E675C; --line:#E3DED3; --bg:#FBF9F5; --accent:#2D4A43; --win:#1B6B4A; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 18px 60px; background:var(--bg); color:var(--ink);
+         font:16px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+  h1 { font-size:23px; margin:0 0 6px; line-height:1.25; }
+  .sub { color:var(--muted); font-size:15px; margin:0 0 20px; }
+  .box { background:#E8F2ED; border:1px solid #B9CFC6; border-radius:12px; padding:14px 16px; font-size:15px; margin-bottom:22px; }
+  .test { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .test__n { font-size:12px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  .test__what { font-weight:600; margin:2px 0 4px; }
+  .test__url { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--accent);
+               word-break:break-all; background:#F4F1EA; padding:7px 9px; border-radius:7px; margin-bottom:10px; }
+  .go { display:block; text-align:center; padding:13px; background:var(--accent); color:#fff;
+        border-radius:9px; text-decoration:none; font-weight:600; margin-bottom:10px; }
+  .opts { display:flex; gap:6px; flex-wrap:wrap; }
+  .opt { flex:1 1 46%; padding:10px 6px; font:inherit; font-size:13px; text-align:center;
+         border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  .opt--on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .opt--win { border-color:var(--win); color:var(--win); font-weight:600; }
+  .opt--win.opt--on { background:var(--win); border-color:var(--win); color:#fff; }
+  .actions { margin-top:26px; }
+  .btn { display:block; width:100%; padding:16px; border:0; border-radius:12px; background:var(--ink);
+         color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
+  textarea { width:100%; margin-top:12px; font-family:ui-monospace,Menlo,monospace; font-size:12px;
+             padding:12px; border:1px solid var(--line); border-radius:10px; }
+  #out { min-height:160px; }
+  .count { text-align:center; color:var(--muted); font-size:14px; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<h1>Spike 3 — el buscador no sirve</h1>
+<p class="sub">send_money cae en "¿A quién le querés transferir?", que busca por nombre/teléfono/mail y sin permiso de agenda se ve vacía. Buscamos dos cosas: una pantalla que pida CVU/alias directo, o poder prellenar el buscador.</p>
+
+<div class="box">
+  <strong>Qué mirar en cada una</strong><br>
+  Lo que buscamos es una pantalla donde se pueda <strong>escribir o pegar un CVU/alias</strong>, en vez del buscador de contactos. Si además viene con el alias ya puesto, mejor todavía.
+  <p style="margin:8px 0 0">Alias de prueba: <strong>ignacio.olivetti.mp</strong> · CVU: <strong>0000003100079876543210</strong> · Monto: <strong>25000</strong></p>
+</div>
+
+<div id="tests"></div>
+
+<div class="actions">
+  <button class="btn" id="copy">Copiar resultados</button>
+  <p class="count" id="count"></p>
+  <textarea id="notas" rows="3" placeholder="Notas libres: cualquier cosa rara que hayas visto."></textarea>
+  <textarea id="out" readonly></textarea>
+</div>
+
+<script>
+var CVU   = '0000003100079876543210';
+var ALIAS = 'ignacio.olivetti.mp';
+var M     = '25000';
+function wv(u){ return 'mercadopago://webview?url=' + encodeURIComponent(u); }
+
+var TESTS = [
+  { que: 'Buscador prellenado con el alias',   url: 'mercadopago://send_money?query=' + ALIAS },
+  { que: 'Buscador prellenado (search)',       url: 'mercadopago://send_money?search=' + ALIAS },
+  { que: 'Buscador prellenado (q)',            url: 'mercadopago://send_money?q=' + ALIAS },
+  { que: 'Ruta /cvu',                          url: 'mercadopago://send_money/cvu' },
+  { que: 'Ruta /manual',                       url: 'mercadopago://send_money/manual' },
+  { que: 'Ruta /new_account',                  url: 'mercadopago://send_money/new_account' },
+  { que: 'Esquema transfer_cvu',               url: 'mercadopago://transfer_cvu' },
+  { que: 'money_transfer/cvu',                 url: 'mercadopago://money_transfer/cvu' },
+  { que: 'send_money con type=cvu',            url: 'mercadopago://send_money?type=cvu&cvu=' + CVU },
+  { que: 'send_money con mode=cvu',            url: 'mercadopago://send_money?mode=cvu' },
+  { que: 'webview → transferir por CVU',       url: wv('https://www.mercadopago.com.ar/money-transfer/cvu') },
+  { que: 'webview → buscar el alias',          url: wv('https://www.mercadopago.com.ar/money-transfer?query=' + ALIAS) }
+];
+
+var OPCIONES = [
+  { t: 'Pide CVU/alias, YA cargado', win: true },
+  { t: 'Pide CVU/alias, vacío',      win: true },
+  { t: 'Buscador con el alias puesto', win: true },
+  { t: 'Buscador de contactos vacío' },
+  { t: 'Abrió el inicio de la app' },
+  { t: 'Error o no pasó nada' }
+];
+
+var res = {}, cont = document.getElementById('tests');
+
+TESTS.forEach(function (t, i) {
+  var d = document.createElement('div'); d.className = 'test';
+  var n = document.createElement('div'); n.className = 'test__n'; n.textContent = 'Prueba ' + (i+1);
+  var w = document.createElement('div'); w.className = 'test__what'; w.textContent = t.que;
+  var u = document.createElement('div'); u.className = 'test__url'; u.textContent = t.url;
+  var a = document.createElement('a'); a.className = 'go'; a.href = t.url; a.textContent = 'Probar'; a.rel = 'noopener';
+  var o = document.createElement('div'); o.className = 'opts';
+  OPCIONES.forEach(function (op) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt' + (op.win ? ' opt--win' : '');
+    b.textContent = op.t;
+    b.addEventListener('click', function () {
+      res[i] = op.t;
+      o.querySelectorAll('.opt').forEach(function (x) { x.classList.remove('opt--on'); });
+      b.classList.add('opt--on');
+      act();
+    });
+    o.appendChild(b);
+  });
+  d.appendChild(n); d.appendChild(w); d.appendChild(u); d.appendChild(a); d.appendChild(o);
+  cont.appendChild(d);
+});
+
+function resumen() {
+  var l = ['SPIKE 3 — pantalla de CVU/alias', ''];
+  TESTS.forEach(function (t, i) {
+    l.push('[' + (i+1) + '] ' + t.que);
+    l.push('    ' + t.url);
+    l.push('    -> ' + (res[i] || 'SIN PROBAR'));
+  });
+  var nt = document.getElementById('notas').value.trim();
+  if (nt) l.push('', 'NOTAS: ' + nt);
+  return l.join('\n');
+}
+function act() {
+  document.getElementById('out').value = resumen();
+  document.getElementById('count').textContent = Object.keys(res).length + ' de ' + TESTS.length + ' probadas';
+}
+document.getElementById('notas').addEventListener('input', act);
+document.getElementById('copy').addEventListener('click', function () {
+  var o = document.getElementById('out');
+  o.value = resumen(); o.removeAttribute('readonly'); o.select(); o.setSelectionRange(0, o.value.length);
+  try { document.execCommand('copy'); this.textContent = '¡Copiado! Pegámelo'; } catch (e) {}
+  o.setAttribute('readonly','');
+  var b = this; setTimeout(function(){ b.textContent = 'Copiar resultados'; }, 2500);
+});
+act();
+</script>
+</body>
+</html>
